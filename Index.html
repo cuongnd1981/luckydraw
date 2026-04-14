@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <title>Lucky Draw Offline</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  
+
+  <style>
+
+    :root { --gold: #ffd700; --win-green: #00ff88; --tet-red: #e60000; }
+
+    body { font-family: 'Segoe UI', sans-serif; background: radial-gradient(circle at center, #e60000 0%, #800000 100%); 
+
+    color: white; min-height: 100vh; margin: 0; display: flex; justify-content: center; align-items: center; overflow: hidden; zoom: 0.85; }
+
+    
+
+    .main-stage { width: 90%; max-width:1000px; text-align: center; padding: 25px; background: rgba(0, 0, 0, 0.4); 
+
+    border-radius: 40px; border: 3px solid var(--gold); backdrop-filter: blur(15px); z-index: 10; position: relative; }
+
+    #currentPrizeTitle { font-size: 30px; font-weight: bold; color: var(--gold); text-transform: uppercase; text-shadow: 3px 3px 10px #000; }
+
+    
+
+    #display { height: 250px;       /* Giảm chiều cao từ 500 xuống 250 */
+
+    width: 1000px;        /* Giới hạn chiều rộng lại còn 1000px */
+
+    margin: 20px auto;   /* Căn giữa khung hình */
+
+    /* các dòng khác giữ nguyên */
+
+    display: flex; 
+
+    align-items: center; 
+
+    justify-content: center; 
+
+    border-radius: 20px; 
+
+    border: 3px solid var(--gold); 
+
+    background: rgba(0,0,0,0.85); 
+
+    position: relative; 
+
+    overflow: hidden; }
+
+    .rolling-id { 
+
+        font-size: 110px; /* SỐ QUAY RẤT TO */
+
+        font-weight: 800; 
+
+        color: var(--gold); 
+
+        text-shadow: 0 0 30px rgba(255, 215, 0, 0.6);
+
+        letter-spacing: 10px;
+
+}
+
+    .digit-box { font-size: 140px; font-weight: 800; color: #fff; text-shadow: 0 0 25px var(--gold); letter-spacing: 15px; }
+
+
+
+    .status-msg { font-size: 100px; font-weight: bold; animation: pulse 1s infinite; }
+
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+
+
+    .winner-card { animation: zoomIn 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275); display: flex; flex-direction: column; align-items: center;
+
+    width: 100%; }
+
+    .w-id { font-size: 30px; font-weight: 800; margin-bottom: 5px; text-shadow: 2px 2px 10px #000; }
+
+    .w-name { font-size: 80px; font-weight: 800; color: var(--win-green); text-transform: uppercase; text-shadow: 0 0 20px rgba(0,255,136,0.8);  }
+
+    .w-dept-box { background: var(--tet-red); padding: 15px 80px; border-radius: 80px; border: 3px solid var(--gold); 
+
+     box-shadow: 0 10px 30px rgba(0,0,0,0.7); }
+
+    .w-dept { font-size: 15px; font-weight: 800; color: #ffffff; text-transform: uppercase; }
+
+
+
+    .btn-group { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+    button { padding: 10px 20px; font-size: 8px; font-weight: bold; border-radius: 50px; cursor: pointer; border: none; 
+
+    text-transform: uppercase; transition: 0.3s; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+
+    button:active { transform: translateY(2px); }
+
+    #spinBtn { background: linear-gradient(to bottom, #ffd700, #ffae00); color: #800000; }
+
+    #spinBtn:disabled { background: #555 !important; color: #888 !important; cursor: not-allowed; opacity: 0.6; }
+
+    #redoBtn { background: #444; color: #fff; border: 1px solid #fff; display: none; }
+
+    
+
+    .history-box { margin-top: 15px; max-height: 200px; overflow-y: auto; background: rgba(0,0,0,0.6); border-radius: 5px; 
+
+    border: 1px solid rgba(255,255,255,0.1); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+
+    th { color: var(--gold); padding: 20px; background: #222; position: sticky; top: 0; text-transform: uppercase; }
+
+    td { padding: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); text-align: center; }
+
+
+
+    .admin-tools { position: fixed; bottom: 10px; left: 10px; display: flex; gap: 10px; z-index: 1000; }
+
+    .tool-btn { background: rgba(0, 0, 0, 0.6); color: #ffd700; border: 1px solid #ffd700; padding: 6px 12px; border-radius: 4px; 
+
+    font-size: 6px; cursor: pointer; transition: all 0.3s; text-transform: uppercase; font-weight: bold; }
+
+#spinBtn { background: linear-gradient(to bottom, #ffd700, #ffae00); color: #800000; }
+
+    #spinBtn:disabled { background: #555 !important; color: #888 !important; cursor: not-allowed; opacity: 0.6; }
+
+    #redoBtn { background: #444; color: #fff; border: 1px solid #fff; display: none; }
+
+
+
+    
+
+    #adminPanel { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #1a1a1a; border: 1px solid var(--gold); 
+
+     padding: 25px; border-radius: 15px; z-index: 100001; display: none; width: 650px; max-height: 85vh; overflow-y: auto; 
+
+     box-shadow: 0 0 100px rgba(0,0,0,1); color: white; text-align: left; }
+
+    #adminPanel input { width: 80%; padding: 8px; margin: 5px 0; background: #000; color: #fff; border: 1px solid #444; }
+
+
+
+    .blinking { animation: blink 0.5s infinite alternate; }
+
+    @keyframes blink { from { border-color: var(--gold); } to { border-color: var(--win-green); box-shadow: 0 0 60px var(--win-green); } }
+
+    @keyframes zoomIn { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1.3); opacity: 1; } }
+
+    .logo-left { position: fixed; top: 10px; left: 10px; width: 150px; z-index: 100; pointer-events: none; }
+
+    
+
+  </style>
+
+</head>
+
+<body>
+
+<img src="Logo.png" class="logo-left" alt="Logo">
+
+
+
+<audio id="applauseSound" src="https://www.myinstants.com/media/sounds/applause-sound-effect.mp3" preload="auto"></audio>
+
+
+
+<div class="main-stage">
+
+  <div id="companyNameDisplay" style="font-size: 35px; font-weight: bold; margin-bottom: 10px; color: white;">TÊN CÔNG TY</div>
+
+  <div id="currentPrizeTitle">VÒNG QUAY MAY MẮN</div>
+
+  <div id="giftDisplay" style="margin: 5px 0; color: var(--gold); font-size: 22px; font-weight: bold;">PHẦN QUÀ: ---</div>
+
+  <div id="prizeStatus" style="color: var(--win-green); font-weight: bold; font-size: 20px; 
+
+  margin-bottom: 10px;">Xin mời tải danh sách mới và chọn giải để bắt đầu</div>
+
+
+
+  <div id="display">
+
+    <div id="timerDisplay" style="position: absolute; top: 20px; right: 20px; width: 70px; height: 70px; border-radius: 50%; 
+
+background: var(--tet-red); border: 1px solid gold; display: none; align-items: center; justify-content: center; 
+
+font-size: 60px; font-weight: bold; z-index: 100;"></div>
+
+    <div id="spinContent"><div class="rolling-id">SẴN SÀNG</div></div>
+
+  </div>
+
+
+
+  <div class="btn-group">
+
+    <select id="prizeSelect" onchange="resetPrizeUI()" style="padding: 10px 20px; border-radius: 45px; 
+
+    font-weight: bold; cursor:pointer; background: white; border:none;"></select>
+
+    <button id="spinBtn" onclick="toggleSpin()" disabled>BẮT ĐẦU</button>
+
+    <button id="redoBtn" onclick="redoSpin()">HỦY KẾT QUẢ</button>
+
+    <input type="file" id="fileInput" accept=".xlsx, .xls" style="display:none" onchange="handleExcelUpload(this)">
+
+    <button onclick="document.getElementById('fileInput').click()" style="background: #28a745; color: white;">TẢI DS NHÂN VIÊN</button>
+
+    <button onclick="exportToExcel()" style="background: #007bff; color: white;">XUẤT DS TRÚNG</button>
+
+  </div>
+
+
+
+  <div class="history-box">
+
+    <table id="winnerTable">
+
+      <thead><tr><th>Giải</th><th>Quà</th><th>Mã NV</th><th>Họ tên</th><th>Bộ phận</th></tr></thead>
+
+      <tbody id="winnerList"></tbody>
+
+    </table>
+
+  </div>
+
+</div>
+
+
+
+<div class="admin-tools">
+
+  <button class="tool-btn" style="color:#00ff88; border-color:#00ff88" onclick="toggleFullScreen()">TOÀN MÀN HÌNH (F11)</button>
+
+  <button class="tool-btn" style="color:#ffcc00; border-color:#ffcc00" onclick="resetAllAwards()">Reset Kết Quả</button>
+
+  <button class="tool-btn" style="color:#ff9999" onclick="clearParticipants()">Xóa DS Nhân viên</button>
+
+  <button class="tool-btn" onclick="toggleAdmin()">Cài đặt</button>
+
+</div>
+
+
+
+<div id="adminPanel">
+
+    <h3 style="color:var(--gold)">CÀI ĐẶT HỆ THỐNG</h3>
+
+    <label>TÊN CÔNG TY:</label><br>
+
+    <input type="text" id="editCompanyName"><br><br>
+
+    <label>TIÊU ĐỀ CHƯƠNG TRÌNH:</label><br><br>
+
+    <input type="text" id="editProgramTitle" placeholder="VÒNG QUAY MAY MẮN">
+
+    <hr style="border: 0.5px solid #333; margin: 15px 0;">
+
+    <div style="display:flex; font-weight:bold; color:var(--gold); margin-bottom:10px; font-size: 12px;">
+
+        <div style="flex:1.5">Tên Giải</div>
+
+        <div style="flex:1.5">Quà Tặng</div>
+
+        <div style="width:50px; text-align:center">SL</div>
+
+        <div style="width:50px; text-align:center">Giây</div>
+
+        <div style="width:30px"></div>
+
+    </div>
+
+    <div id="prizeEditorContainer"></div>
+
+    <button onclick="addNewPrizeRow()" style="width:100%; margin:10px 0; background:#444; color:#fff; padding:10px; border-radius:5px; 
+
+    border:1px dashed var(--gold)">+ THÊM GIẢI MỚI</button>
+
+    <button onclick="saveAdminSettings()" style="background:var(--win-green); width:100%; padding:12px; font-weight:bold; color:#000; 
+
+    border-radius:5px; margin-top:10px;">LƯU TẤT CẢ CÀI ĐẶT</button><br><br>
+
+    <button onclick="toggleAdmin()" style="width:100%; margin-top:10px; background:#888; color:#fff; border-radius:5px; padding:10px;">ĐÓNG</button>
+
+</div>
+
+
+
+<script>
+
+let participants = []; 
+
+let prizes = [];
+
+let winnersData = [];
+
+let currentWinner = null;
+
+let isSpinning = false;
+
+let spinInterval, countdownInterval, fireInterval;
+
+let deptCounters = {};
+
+let confirmRedoStep = 0; // 0: Bình thường, 1: Đợi xác nhận hủy
+
+
+
+window.onload = () => {
+
+    loadData();
+
+    document.getElementById('editCompanyName').value = document.getElementById('companyNameDisplay').innerText;
+
+    document.getElementById('editProgramTitle').value = document.getElementById('currentPrizeTitle').innerText;
+
+};
+
+
+
+function loadData() {
+
+    const savedPrizes = localStorage.getItem('offline_prizes');
+
+    const savedCompany = localStorage.getItem('offline_company');
+
+    const savedProgramTitle = localStorage.getItem('offline_program_title');
+
+    const savedWinners = localStorage.getItem('offline_winners');
+
+
+
+    // Load Giải thưởng
+
+    if (savedPrizes) {
+
+        prizes = JSON.parse(savedPrizes);
+
+    } else {
+
+        prizes = [
+
+            {name: 'Giải Khuyến Khích', gift: 'Bộ ấm trà', total: 10, remaining: 10, time: 5},
+
+            {name: 'Giải Đặc Biệt MAI VÀNG', gift: 'Xe máy Vision', total: 1, remaining: 1, time: 20}
+
+        ];
+
+    }
+
+
+
+    if (savedCompany) document.getElementById('companyNameDisplay').innerText = savedCompany;
+
+    if (savedProgramTitle) document.getElementById('currentPrizeTitle').innerText = savedProgramTitle;
+
+    
+
+    // Load Người trúng
+
+    if (savedWinners) {
+
+        winnersData = JSON.parse(savedWinners);
+
+        renderWinnerTable();
+
+        deptCounters = {};
+
+        winnersData.forEach(w => { deptCounters[w.dept] = (deptCounters[w.dept] || 0) + 1; });
+
+    }
+
+    updatePrizeDropdown();
+
+}
+
+
+
+// --- HÀM RESET QUAN TRỌNG ---
+
+function resetAllAwards() {
+
+    if(confirm("BẠN CÓ CHẮC CHẮN MUỐN RESET TOÀN BỘ?\n- Xóa danh sách người đã trúng.\n- Khôi phục số lượng quà tặng về ban đầu.")) {
+
+        // 1. Xóa danh sách người trúng
+
+        localStorage.removeItem('offline_winners');
+
+        winnersData = [];
+
+        
+
+        // 2. Khôi phục số lượng quà (remaining = total)
+
+        prizes.forEach(p => {
+
+            p.remaining = p.total;
+
+        });
+
+        localStorage.setItem('offline_prizes', JSON.stringify(prizes));
+
+        
+
+        // 3. Reset đếm bộ phận
+
+        deptCounters = {};
+
+        
+
+        // 4. Làm mới giao diện
+
+        renderWinnerTable();
+
+        updatePrizeDropdown();
+
+        resetPrizeUI();
+
+        
+
+        alert("Đã reset về trạng thái ban đầu!");
+
+        location.reload(); // Tải lại trang để đảm bảo sạch dữ liệu
+
+    }
+
+}
+
+
+
+function handleExcelUpload(input) {
+
+    const file = input.files[0];
+
+    const reader = new FileReader();
+
+    reader.onload = e => {
+
+        const data = new Uint8Array(e.target.result);
+
+        const workbook = XLSX.read(data, {type: 'array'});
+
+        const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], {header: 1});
+
+        jsonData.shift(); 
+
+        participants = jsonData.filter(row => row.length >= 2 && row[0]);
+
+        const winnerIds = winnersData.map(w => w.id.toString());
+
+        participants = participants.filter(p => !winnerIds.includes(p[0].toString()));
+
+        alert("Đã tải " + participants.length + " nhân viên!");
+
+        document.getElementById('prizeStatus').innerText = "Sẵn sàng: " + participants.length + " người";
+
+        resetPrizeUI();
+
+    };
+
+    reader.readAsArrayBuffer(file);
+
+}
+
+
+
+function updatePrizeDropdown() {
+
+    const s = document.getElementById('prizeSelect');
+
+    const currentVal = s.value;
+
+    s.innerHTML = '<option value="" disabled selected>Xin mời chọn giải quay</option>';
+
+    prizes.forEach((p, i) => {
+
+        s.innerHTML += `<option value="${i}">${p.name} (${p.remaining}/${p.total})</option>`;
+
+    });
+
+    if(currentVal !== "") s.value = currentVal;
+
+}
+
+
+
+function resetPrizeUI() {
+
+    const idx = document.getElementById('prizeSelect').value;
+
+    if (idx === "" || !prizes[idx]) return;
+
+    const p = prizes[idx];
+
+    
+
+    stopEffects();
+
+    document.getElementById('giftDisplay').innerText = `PHẦN QUÀ: ${p.gift}`;
+
+    document.getElementById('prizeStatus').innerText = `CÒN LẠI: ${p.remaining} / ${p.total}`;
+
+    document.getElementById('spinContent').innerHTML = `<div class="rolling-id" style="font-size:120px;">READY</div>`;
+
+    
+
+    // Kiểm tra điều kiện: Nếu còn quà VÀ còn người trong danh sách thì mới mở nút
+
+    if (p.remaining > 0 && participants.length > 0) {
+
+        document.getElementById('spinBtn').disabled = false;
+
+    } else {
+
+        document.getElementById('spinBtn').disabled = true;
+
+    }
+
+    
+
+    document.getElementById('redoBtn').style.display = 'none';
+
+}
+
+function toggleSpin() { 
+
+    if (!isSpinning) startSpin(); 
+
+    else manualStop(); 
+
+}
+
+
+
+function startSpin() {
+
+    if(participants.length === 0) {
+
+        alert("Hết nhân viên trong danh sách hoặc chưa tải file!");
+
+        return;
+
+    }
+
+    isSpinning = true; stopEffects();
+
+    document.getElementById('spinBtn').innerText = "DỪNG";
+
+    const pIdx = document.getElementById('prizeSelect').value;
+
+    const p = prizes[pIdx];
+
+    let timeLeft = p.time || 5; 
+
+    const td = document.getElementById('timerDisplay'); 
+
+    td.innerText = timeLeft; td.style.display = 'flex';
+
+    
+
+    if (countdownInterval) clearInterval(countdownInterval);
+
+    countdownInterval = setInterval(() => { 
+
+        timeLeft--; td.innerText = timeLeft; 
+
+        if (timeLeft <= 0) manualStop(); 
+
+    }, 1000);
+
+    
+
+    if (spinInterval) clearInterval(spinInterval);
+
+    spinInterval = setInterval(() => {
+
+        const r = Math.floor(Math.random() * participants.length);
+
+        document.getElementById('spinContent').innerHTML = `<div class="rolling-id">${participants[r][0]}</div>`;
+
+    }, 50);
+
+}
+
+
+
+function manualStop() {
+
+    if (!isSpinning) return;
+
+    isSpinning = false;
+
+    clearInterval(spinInterval);
+
+    clearInterval(countdownInterval);
+
+    document.getElementById('timerDisplay').style.display = 'none';
+
+    const pIdx = document.getElementById('prizeSelect').value;
+
+    const p = prizes[pIdx];
+
+
+
+    let eligible = participants.filter(x => (deptCounters[x[2]] || 0) < 2);
+
+    let source = eligible.length > 0 ? eligible : participants;
+
+    currentWinner = source[Math.floor(Math.random() * source.length)];
+
+    participants = participants.filter(x => x[0] !== currentWinner[0]);
+
+
+
+    if (p.name.toUpperCase().includes("MAI VÀNG") || p.name.toUpperCase().includes("ĐÀO THẮM")) {
+
+        revealIdSlowly(currentWinner, p);
+
+    } else {
+
+        showWinnerFinal(currentWinner, p);
+
+    }
+
+}
+
+
+
+function revealIdSlowly(w, p) {
+
+    const sc = document.getElementById('spinContent');
+
+    const s = w[0].toString();
+
+    document.getElementById('spinBtn').disabled = true;
+
+    sc.innerHTML = `<div class="status-msg" style="color:var(--gold)">XIN CHÚC MỪNG</div>`;
+
+    let delay = 2000;
+
+    for (let i = 0; i < s.length; i++) {
+
+        setTimeout(() => {
+
+            sc.innerHTML = `<div class="digit-box">${s.substring(0, i + 1)}</div>`;
+
+            if (i === s.length - 1) setTimeout(() => showWinnerFinal(w, p), 2000);
+
+        }, delay);
+
+        delay += 1500;
+
+    }
+
+}
+
+
+
+function showWinnerFinal(w, p) {
+
+    document.getElementById('display').classList.add('blinking');
+
+    document.getElementById('spinContent').innerHTML = `
+
+        <div class="winner-card">
+
+            <div class="w-id">MÃ SỐ TRÚNG THƯỞNG: ${w[0]}</div>
+
+            <div class="w-name">${w[1]}</div>
+
+            <div class="w-dept-box"><div class="w-dept">${w[2]}</div></div>
+
+        </div>`;
+
+    
+
+    startFireworks();
+
+    document.getElementById('applauseSound').play().catch(e => {});
+
+    
+
+    // 1. Trừ số lượng quà
+
+    p.remaining--;
+
+    
+
+    // 2. Lưu dữ liệu
+
+    deptCounters[w[2]] = (deptCounters[w[2]] || 0) + 1;
+
+    winnersData.push({ prize: p.name, gift: p.gift, id: w[0], name: w[1], dept: w[2] });
+
+    localStorage.setItem('offline_winners', JSON.stringify(winnersData));
+
+    localStorage.setItem('offline_prizes', JSON.stringify(prizes));
+
+
+
+    // 3. Cập nhật giao diện
+
+    renderWinnerTable();
+
+    updatePrizeDropdown();
+
+    
+
+    // Giữ nguyên giải đang chọn trong dropdown
+
+    document.getElementById('prizeSelect').value = prizes.indexOf(p);
+
+    document.getElementById('prizeStatus').innerText = `CÒN LẠI: ${p.remaining} / ${p.total}`;
+
+    
+
+    document.getElementById('spinBtn').innerText = "BẮT ĐẦU";
+
+    document.getElementById('redoBtn').style.display = 'inline-block';
+
+    
+
+    // 4. KHÓA NÚT NGAY LẬP TỨC NẾU HẾT GIẢI
+
+    if (p.remaining <= 0) {
+
+        document.getElementById('spinBtn').disabled = true;
+
+    }
+
+}
+
+function redoSpin() {
+
+    if (!currentWinner) return;
+
+    const pIdx = document.getElementById('prizeSelect').value;
+
+    prizes[pIdx].remaining++;
+
+    participants.push(currentWinner);
+
+    deptCounters[currentWinner[2]]--;
+
+    winnersData.pop();
+
+    localStorage.setItem('offline_winners', JSON.stringify(winnersData));
+
+    localStorage.setItem('offline_prizes', JSON.stringify(prizes));
+
+    renderWinnerTable();
+
+    updatePrizeDropdown();
+
+    resetPrizeUI();
+
+}
+
+
+
+function renderWinnerTable() {
+
+    const list = document.getElementById('winnerList');
+
+    list.innerHTML = "";
+
+    [...winnersData].reverse().forEach(w => {
+
+        list.innerHTML += `<tr><td>${w.prize}</td><td>${w.gift}</td><td>${w.id}</td><td><b>${w.name}</b></td><td>${w.dept}</td></tr>`;
+
+    });
+
+}
+
+
+
+function startFireworks() {
+
+    if (fireInterval) clearInterval(fireInterval);
+
+    fireInterval = setInterval(function() {
+
+        confetti({ particleCount: 40, angle: 60, spread: 55, origin: { x: 0, y: 0.6 } });
+
+        confetti({ particleCount: 40, angle: 120, spread: 55, origin: { x: 1, y: 0.6 } });
+
+    }, 350);
+
+}
+
+
+
+function stopEffects() {
+
+    clearInterval(fireInterval);
+
+    if (typeof confetti !== 'undefined') confetti.reset();
+
+    document.getElementById('display').classList.remove('blinking');
+
+}
+
+
+
+function toggleAdmin() {
+
+    const p = document.getElementById('adminPanel');
+
+    p.style.display = (p.style.display === 'block') ? 'none' : 'block';
+
+    if (p.style.display === 'block') renderPrizeEditor();
+
+}
+
+
+
+function createPrizeRowHTML(i, name, gift, total, time) {
+
+    return `
+
+        <div class="prize-row" style="display:flex; gap:5px; margin-bottom:8px; align-items:center;">
+
+            <input type="text" class="p-name" value="${name}" style="flex:1.5; padding:8px; background:#000; color:#fff; border:1px solid #444;">
+
+            <input type="text" class="p-gift" value="${gift}" style="flex:1.5; padding:8px; background:#000; color:#fff; border:1px solid #444;">
+
+            <input type="number" class="p-total" value="${total}" style="width:50px; padding:8px; background:#000; color:#fff; border:1px solid #444; text-align:center;">
+
+            <input type="number" class="p-time" value="${time || 5}" style="width:50px; padding:8px; background:#000; color:#fff; border:1px solid #444; text-align:center;">
+
+            <button onclick="this.parentElement.remove()" style="background:none; color:#ff4444; border:none; cursor:pointer; font-size:18px; width:30px;">×</button>
+
+        </div>`;
+
+}
+
+
+
+function renderPrizeEditor() {
+
+    const container = document.getElementById('prizeEditorContainer');
+
+    container.innerHTML = "";
+
+    prizes.forEach((p, i) => { container.innerHTML += createPrizeRowHTML(i, p.name, p.gift, p.total, p.time); });
+
+}
+
+
+
+function addNewPrizeRow() {
+
+    const container = document.getElementById('prizeEditorContainer');
+
+    container.innerHTML += createPrizeRowHTML(prizes.length, 'Giải mới', 'Quà', 1, 5);
+
+}
+
+
+
+function saveAdminSettings() {
+
+    let updated = [];
+
+    document.querySelectorAll('.prize-row').forEach(row => {
+
+        const name = row.querySelector('.p-name').value;
+
+        const gift = row.querySelector('.p-gift').value;
+
+        const total = parseInt(row.querySelector('.p-total').value) || 0;
+
+        const time = parseInt(row.querySelector('.p-time').value) || 5;
+
+        if(name) updated.push({ name, gift, total, remaining: total, time: time });
+
+    });
+
+    prizes = updated;
+
+    const company = document.getElementById('editCompanyName').value;
+
+    const title = document.getElementById('editProgramTitle').value;
+
+    localStorage.setItem('offline_prizes', JSON.stringify(prizes));
+
+    localStorage.setItem('offline_company', company);
+
+    localStorage.setItem('offline_program_title', title);
+
+    document.getElementById('companyNameDisplay').innerText = company;
+
+    document.getElementById('currentPrizeTitle').innerText = title;
+
+    updatePrizeDropdown();
+
+    toggleAdmin();
+
+    alert("Đã lưu thành công!");
+
+}
+
+
+
+function clearParticipants() { if(confirm("Xóa sạch DS nhân viên?")) { participants = []; document.getElementById('prizeStatus').innerText = "Vui lòng tải DATA"; alert("Đã xóa!"); } }
+
+
+
+function exportToExcel() {
+
+    if (winnersData.length === 0) return alert("Chưa có ai trúng!");
+
+    let csv = "\uFEFFGiải,Quà,Mã NV,Họ Tên,Bộ Phận,Giờ\n";
+
+    winnersData.forEach(w => csv += `"${w.prize}","${w.gift}","${w.id}","${w.name}","${w.dept}","${w.time}"\n`);
+
+    const link = document.createElement("a");
+
+    link.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8;'}));
+
+    link.download = "Ket_Qua.csv"; link.click();
+
+}
+
+
+
+// --- FULLSCREEN CHUYÊN DỤNG CHO EXE ---
+
+function toggleFullScreen() {
+
+    if (!document.fullscreenElement) {
+
+        let el = document.documentElement;
+
+        if (el.requestFullscreen) el.requestFullscreen();
+
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+
+        else if (el.msRequestFullscreen) el.msRequestFullscreen();
+
+    } else {
+
+        if (document.exitFullscreen) document.exitFullscreen();
+
+    }
+
+}
+
+
+
+document.addEventListener('keydown', e => {
+
+    // 1. Phím F11 cho Fullscreen
+
+    if (e.key === "F11") { 
+
+        e.preventDefault(); 
+
+        toggleFullScreen(); 
+
+    }
+
+
+
+    // 2. Phím NEXT (Enter, PageDown, ArrowRight, ArrowDown) - QUAY/DỪNG
+
+    if (["Enter", "PageDown", "ArrowRight", "ArrowDown"].includes(e.key)) {
+
+        e.preventDefault();
+
+        confirmRedoStep = 0; // Reset trạng thái hủy nếu bấm Next
+
+        toggleSpin();
+
+    }
+
+
+
+    // 3. Phím BACK (PageUp, ArrowUp, ArrowLeft) - HỦY KẾT QUẢ
+
+    if (["PageUp", "ArrowUp", "ArrowLeft"].includes(e.key)) {
+
+        e.preventDefault();
+
+        
+
+        // Chỉ cho phép hủy khi đang hiển thị kết quả (không trong lúc đang quay)
+
+        if (!isSpinning && currentWinner) {
+
+            if (confirmRedoStep === 0) {
+
+                // Nhấn lần 1: Hiện thông báo
+
+                document.getElementById('prizeStatus').innerHTML = `<span style="color:yellow; font-size:24px; background:red; 
+
+padding:5px 15px; border-radius:10px;">Bạn có muốn hủy kết quả này không? Ấn Back 1 lần nữa!</span>`;
+
+                confirmRedoStep = 1;
+
+            } else if (confirmRedoStep === 1) {
+
+                // Nhấn lần 2: Thực hiện hủy
+
+                confirmRedoStep = 0;
+
+                redoSpin();
+
+            }
+
+        }
+
+    }
+
+});
+
+
+
+// Click lần đầu để kích hoạt âm thanh & Fullscreen (tránh chặn bảo mật)
+
+document.addEventListener('click', () => { if(!document.fullscreenElement) console.log("Hệ thống sẵn sàng"); }, {once: true});
+
+
+
+</script>
+
+</body>
+
+</html>
